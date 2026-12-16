@@ -8,6 +8,7 @@ import {
   type RenderedPage,
 } from '../lib/shared/tasks/pdf-render';
 import { createZip, type ZipEntry } from '../lib/shared/zip';
+import { setJpegDpi, setPngDpi } from '../tools/convert-image/metadata';
 import {
   OffscreenCanvasFactory,
   openDocument,
@@ -77,8 +78,20 @@ defineWorkerTask<PdfRenderInput, PdfRenderOutput>(isPdfRenderInput, (input, cont
           intent: 'print',
         } as unknown as RenderParameters;
         await page.render(parameters).promise;
-        const image = await target.canvas.convertToBlob(
+        const rendered = await target.canvas.convertToBlob(
           input.format === 'jpeg' ? { type: mime, quality: input.quality ?? 0.9 } : { type: mime },
+        );
+        // Grava a resolução no arquivo: sem ela, Corel e Photoshop abrem em 72 DPI e a medida
+        // física muda. Com ela, a imagem tem o mesmo tamanho da página do PDF.
+        const dpi = (width * 72) / Math.max(1, base.width);
+        const bytes = new Uint8Array(await rendered.arrayBuffer());
+        const image = new Blob(
+          [
+            (input.format === 'jpeg'
+              ? setJpegDpi(bytes, dpi)
+              : setPngDpi(bytes, dpi)) as Uint8Array<ArrayBuffer>,
+          ],
+          { type: mime },
         );
         factory.destroy(target);
         page.cleanup();

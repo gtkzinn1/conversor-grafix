@@ -132,6 +132,11 @@ test('PDF para imagem: uma página vira PNG; várias, um ZIP', async ({ page }) 
   expect(single.bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
   // Página Carta (612 pt) a 150 DPI: 1275 px de largura (cabeçalho IHDR do PNG).
   expect(single.bytes.readUInt32BE(16)).toBe(1275);
+  // Resolução gravada (pHYs): a imagem abre com a mesma medida da página (8,5 pol = 21,59 cm).
+  const phys = single.bytes.indexOf('pHYs', 0, 'latin1');
+  expect(phys).toBeGreaterThan(0);
+  const dpi = single.bytes.readUInt32BE(phys + 4) * 0.0254;
+  expect(Math.abs(1275 / dpi - 8.5) * 25.4).toBeLessThan(0.05); // menos de 0,05 mm
   const zip = await download(page, rows.nth(1).getByRole('button', { name: 'Baixar' }));
   expect(zip.name).toBe('paginas (imagens).zip');
 });
